@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>評価結果</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: "Noto Sans JP", "Hiragino Sans", Arial, sans-serif;
+      background: #f0f4f8;
+      margin: 0;
+      padding: 1.5rem;
+      color: #333;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 2rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    }
+
+    /* ===== ヘッダー ===== */
+    .page-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.5rem; color: #1a73e8; margin: 0; }
+    .month-badge {
+      background: #1a73e8;
+      color: #fff;
+      border-radius: 20px;
+      padding: .25rem .9rem;
+      font-size: .9rem;
+      font-weight: 600;
+    }
+
+    /* ===== 月選択 ===== */
+    .month-form {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin-bottom: 1.75rem;
+      flex-wrap: wrap;
+    }
+    .month-form label { font-weight: 600; font-size: .95rem; }
+    .month-form input[type="month"] {
+      padding: .45rem .75rem;
+      border: 1px solid #cdd;
+      border-radius: 5px;
+      font-size: .95rem;
+      font-family: inherit;
+    }
+    .month-form button {
+      padding: .45rem 1.2rem;
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      font-size: .9rem;
+      cursor: pointer;
+    }
+    .month-form button:hover { background: #1558b0; }
+
+    /* ===== トップ評価カード ===== */
+    .top-card {
+      background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+      color: #fff;
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .top-card::before {
+      content: '★';
+      position: absolute;
+      right: 1rem;
+      top: .5rem;
+      font-size: 5rem;
+      opacity: .1;
+    }
+    .top-card .label { font-size: .85rem; opacity: .85; margin-bottom: .3rem; }
+    .top-card .winner { font-size: 1.5rem; font-weight: 700; }
+    .top-card .detail { font-size: .95rem; opacity: .9; margin-top: .5rem; }
+    .vote-count {
+      display: inline-block;
+      background: rgba(255,255,255,.25);
+      border-radius: 12px;
+      padding: .2rem .8rem;
+      font-size: .9rem;
+      font-weight: 600;
+      margin-left: .6rem;
+    }
+
+    /* ===== 複数1位 ===== */
+    .top-list { display: flex; flex-direction: column; gap: 1rem; }
+
+    /* ===== 投票コメント ===== */
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #333;
+      border-left: 4px solid #1a73e8;
+      padding-left: .75rem;
+      margin: 1.5rem 0 .75rem;
+    }
+    .comment-list { list-style: none; padding: 0; margin: 0; }
+    .comment-item {
+      background: #f8f9fa;
+      border-radius: 6px;
+      padding: .75rem 1rem;
+      margin-bottom: .5rem;
+    }
+    .comment-voter { font-size: .85rem; color: #666; margin-bottom: .25rem; }
+    .comment-text { font-size: .95rem; }
+
+    /* ===== 状態 ===== */
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem;
+      color: #888;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+    .loading { text-align: center; padding: 2rem; color: #666; }
+
+    /* ===== ナビ ===== */
+    .nav-links { margin-top: 1.5rem; font-size: .9rem; }
+    .nav-links a { color: #1a73e8; text-decoration: none; margin-right: 1rem; }
+    .nav-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="page-header">
+    <h1>評価結果共有</h1>
+    <span class="month-badge" id="currentMonthBadge"><?= yearMonth ?></span>
+  </div>
+
+  <!-- 月選択フォーム -->
+  <div class="month-form">
+    <label for="monthPicker">月を選択：</label>
+    <input type="month" id="monthPicker" value="<?= yearMonth ?>">
+    <button onclick="loadResult()">表示</button>
+  </div>
+
+  <!-- 結果表示エリア -->
+  <div id="resultArea">
+    <div class="loading">読み込み中...</div>
+  </div>
+
+  <div class="nav-links">
+    <a href="?page=vote">投票フォームへ →</a>
+    <a href="?page=admin">管理者ダッシュボードへ →</a>
+    <a href="?page=index">トップへ</a>
+  </div>
+</div>
+
+<script>
+  // サーバーサイドで埋め込まれた初期データ
+  var initialData = <?!= resultData ?>;
+  var currentMonth = '<?= yearMonth ?>';
+
+  window.onload = function() {
+    renderResult(initialData);
+  };
+
+  /** 指定月の結果をサーバーから取得して再描画 */
+  function loadResult() {
+    var month = document.getElementById('monthPicker').value;
+    if (!month) return;
+
+    currentMonth = month;
+    document.getElementById('currentMonthBadge').textContent = month;
+    document.getElementById('resultArea').innerHTML = '<div class="loading">読み込み中...</div>';
+
+    google.script.run
+      .withSuccessHandler(renderResult)
+      .withFailureHandler(function(err) {
+        document.getElementById('resultArea').innerHTML =
+          '<div class="empty-state">データ取得エラー: ' + escapeHtml(err.message) + '</div>';
+      })
+      .getResultData(month);
+  }
+
+  /** 集計結果をレンダリング */
+  function renderResult(data) {
+    var area = document.getElementById('resultArea');
+
+    if (!data || !data.topEvals || data.topEvals.length === 0) {
+      area.innerHTML = '<div class="empty-state">この月の投票データがありません。<br>まだ投票が行われていないか、評価データが存在しません。</div>';
+      return;
+    }
+
+    var html = '';
+
+    // トップ評価カード（同率1位対応）
+    data.topEvals.forEach(function(item, idx) {
+      var evalData = item.eval;
+      if (!evalData) return;
+
+      html += '<div class="top-card">';
+      if (data.topEvals.length > 1) {
+        html += '<div class="label">同率 ' + (idx + 1) + '位</div>';
+      } else {
+        html += '<div class="label">今月のベスト評価</div>';
+      }
+      html += '<div class="winner">' + escapeHtml(evalData.target) + ' さん' +
+              '<span class="vote-count">' + item.count + '票</span></div>';
+      html += '<div class="detail">' +
+              escapeHtml(evalData.sender) + ' さん から | ' +
+              '<strong>' + escapeHtml(evalData.category) + '</strong>' +
+              '</div>';
+      html += '<div class="detail" style="margin-top:.75rem;font-style:italic;">' +
+              '「' + escapeHtml(evalData.comment) + '」' +
+              '</div>';
+      html += '</div>';
+
+      // 投票コメント一覧
+      if (item.reasons && item.reasons.length > 0) {
+        html += '<div class="section-title">投票者からのコメント</div>';
+        html += '<ul class="comment-list">';
+        item.reasons.forEach(function(r) {
+          html += '<li class="comment-item">';
+          html += '<div class="comment-voter">' + escapeHtml(r.voter) + ' より</div>';
+          html += '<div class="comment-text">' + escapeHtml(r.reason) + '</div>';
+          html += '</li>';
+        });
+        html += '</ul>';
+      } else {
+        html += '<div class="section-title">投票者からのコメント</div>';
+        html += '<p style="color:#888;font-size:.9rem;">コメントはありません。</p>';
+      }
+    });
+
+    area.innerHTML = html;
+  }
+
+  /** XSS対策HTMLエスケープ */
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+</script>
+</body>
+</html>

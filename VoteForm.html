@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>月間投票フォーム</title>
+  <style>
+    /* ===== リセット・基本 ===== */
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: "Noto Sans JP", "Hiragino Sans", Arial, sans-serif;
+      background: #f0f4f8;
+      margin: 0;
+      padding: 1.5rem;
+      color: #333;
+    }
+
+    /* ===== レイアウト ===== */
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 2rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    }
+    h1 {
+      font-size: 1.5rem;
+      color: #1a73e8;
+      margin: 0 0 .25rem;
+    }
+    .subtitle { color: #666; margin: 0 0 1.5rem; font-size: .95rem; }
+
+    /* ===== フォーム要素 ===== */
+    .form-group { margin-bottom: 1.25rem; }
+    label { display: block; font-weight: 600; margin-bottom: .4rem; font-size: .95rem; }
+    label .required {
+      color: #e53935;
+      font-size: .8rem;
+      margin-left: .3rem;
+    }
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      padding: .6rem .9rem;
+      border: 1px solid #cdd;
+      border-radius: 5px;
+      font-size: 1rem;
+      font-family: inherit;
+      transition: border-color .2s;
+    }
+    input[type="text"]:focus,
+    textarea:focus,
+    select:focus {
+      border-color: #1a73e8;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(26,115,232,.15);
+    }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ===== 評価リスト ===== */
+    .eval-list { list-style: none; padding: 0; margin: 0; }
+    .eval-item {
+      display: flex;
+      align-items: flex-start;
+      gap: .75rem;
+      padding: .9rem 1rem;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      margin-bottom: .6rem;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .eval-item:hover { background: #f0f7ff; border-color: #1a73e8; }
+    .eval-item.selected { background: #e8f0fe; border-color: #1a73e8; }
+    .eval-item input[type="radio"] { margin-top: .25rem; flex-shrink: 0; }
+    .eval-body { flex: 1; }
+    .eval-meta { font-size: .85rem; color: #666; margin-bottom: .2rem; }
+    .eval-comment { font-size: .95rem; }
+    .category-badge {
+      display: inline-block;
+      background: #e8f0fe;
+      color: #1a73e8;
+      border-radius: 12px;
+      padding: .1rem .65rem;
+      font-size: .8rem;
+      font-weight: 600;
+      margin-left: .4rem;
+    }
+
+    /* ===== 月選択 ===== */
+    .month-selector {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .month-selector label { margin: 0; font-weight: 600; }
+    .month-selector input[type="month"] {
+      width: auto;
+      padding: .45rem .75rem;
+    }
+    .month-selector button {
+      padding: .45rem 1rem;
+      background: #f0f4f8;
+      border: 1px solid #cdd;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: .9rem;
+    }
+
+    /* ===== ボタン ===== */
+    .btn-submit {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: .75rem 2rem;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background .2s;
+      font-family: inherit;
+    }
+    .btn-submit:hover { background: #1558b0; }
+    .btn-submit:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* ===== メッセージ ===== */
+    .message {
+      padding: .85rem 1.1rem;
+      border-radius: 6px;
+      margin: 1rem 0;
+      display: none;
+      font-size: .95rem;
+    }
+    .message.success { background: #e6f4ea; color: #1e7e34; border: 1px solid #a8d5b5; }
+    .message.error   { background: #fdecea; color: #c62828; border: 1px solid #f5b5b5; }
+    .message.show    { display: block; }
+
+    /* ===== ローディング ===== */
+    .loading {
+      text-align: center;
+      padding: 2rem;
+      color: #666;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: #888;
+      background: #f8f9fa;
+      border-radius: 6px;
+    }
+
+    /* ===== ナビ ===== */
+    .nav-links { margin-top: 1.5rem; font-size: .9rem; }
+    .nav-links a { color: #1a73e8; text-decoration: none; margin-right: 1rem; }
+    .nav-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>月間投票フォーム</h1>
+  <p class="subtitle">今月の「ベスト評価」を選んで投票してください。</p>
+
+  <!-- 月選択 -->
+  <div class="month-selector">
+    <label for="monthPicker">対象月：</label>
+    <input type="month" id="monthPicker" value="<?= currentMonth ?>">
+    <button onclick="loadEvalList()">読み込む</button>
+  </div>
+
+  <!-- フォーム -->
+  <form id="voteForm" onsubmit="submitVoteForm(event)">
+    <!-- 投票者名 -->
+    <div class="form-group">
+      <label for="voterName">あなたのお名前 <span class="required">必須</span></label>
+      <input type="text" id="voterName" placeholder="例：田中太郎" maxlength="50" required>
+    </div>
+
+    <!-- 評価一覧 -->
+    <div class="form-group">
+      <label>今月のベスト評価を選んでください <span class="required">必須</span></label>
+      <div id="evalListContainer">
+        <div class="loading">読み込み中...</div>
+      </div>
+    </div>
+
+    <!-- 投票理由 -->
+    <div class="form-group">
+      <label for="voteReason">投票理由（任意）</label>
+      <textarea id="voteReason" placeholder="なぜこの評価を選んだか、一言コメントを入れてください"></textarea>
+    </div>
+
+    <!-- メッセージ表示 -->
+    <div id="resultMessage" class="message"></div>
+
+    <!-- 送信ボタン -->
+    <button type="submit" class="btn-submit" id="submitBtn">投票する</button>
+  </form>
+
+  <div class="nav-links">
+    <a href="?page=result&month=<?= currentMonth ?>">結果を見る →</a>
+    <a href="?page=index">トップへ</a>
+  </div>
+</div>
+
+<script>
+  var selectedEvalId = null;
+
+  /** ページ読み込み時に評価リストを取得 */
+  window.onload = function() {
+    loadEvalList();
+  };
+
+  /** 指定月の評価一覧をサーバーから取得して表示 */
+  function loadEvalList() {
+    var month = document.getElementById('monthPicker').value;
+    if (!month) {
+      showMessage('対象月を選択してください', 'error');
+      return;
+    }
+
+    var container = document.getElementById('evalListContainer');
+    container.innerHTML = '<div class="loading">読み込み中...</div>';
+    selectedEvalId = null;
+
+    google.script.run
+      .withSuccessHandler(function(evalList) {
+        renderEvalList(evalList);
+      })
+      .withFailureHandler(function(err) {
+        container.innerHTML = '<div class="empty-state">データの取得に失敗しました: ' + err.message + '</div>';
+      })
+      .getEvalListForVote(month);
+  }
+
+  /** 評価リストをHTMLでレンダリング */
+  function renderEvalList(evalList) {
+    var container = document.getElementById('evalListContainer');
+
+    if (!evalList || evalList.length === 0) {
+      container.innerHTML = '<div class="empty-state">この月の評価データがありません。<br>先に評価を投稿してください。</div>';
+      return;
+    }
+
+    var ul = document.createElement('ul');
+    ul.className = 'eval-list';
+
+    evalList.forEach(function(item) {
+      var li = document.createElement('li');
+      li.className = 'eval-item';
+      li.dataset.evalId = item.rowNum;
+
+      // コメントを60文字に省略
+      var shortComment = item.comment && item.comment.length > 60
+        ? item.comment.substring(0, 60) + '…'
+        : (item.comment || '');
+
+      li.innerHTML =
+        '<input type="radio" name="evalId" value="' + item.rowNum + '">' +
+        '<div class="eval-body">' +
+          '<div class="eval-meta">' +
+            escapeHtml(item.sender) + ' → <strong>' + escapeHtml(item.target) + '</strong>' +
+            '<span class="category-badge">' + escapeHtml(item.category) + '</span>' +
+          '</div>' +
+          '<div class="eval-comment">' + escapeHtml(shortComment) + '</div>' +
+        '</div>';
+
+      li.addEventListener('click', function() {
+        // ラジオボタンを選択
+        var radio = li.querySelector('input[type="radio"]');
+        radio.checked = true;
+        selectedEvalId = item.rowNum;
+
+        // 選択スタイルを更新
+        document.querySelectorAll('.eval-item').forEach(function(el) {
+          el.classList.remove('selected');
+        });
+        li.classList.add('selected');
+      });
+
+      ul.appendChild(li);
+    });
+
+    container.innerHTML = '';
+    container.appendChild(ul);
+  }
+
+  /** 投票フォームを送信 */
+  function submitVoteForm(e) {
+    e.preventDefault();
+
+    var voter  = document.getElementById('voterName').value.trim();
+    var reason = document.getElementById('voteReason').value.trim();
+    var evalId = null;
+
+    // 選択されたラジオボタンを確認
+    var checked = document.querySelector('input[name="evalId"]:checked');
+    if (checked) evalId = checked.value;
+
+    // クライアントバリデーション
+    if (!voter) {
+      showMessage('お名前を入力してください', 'error');
+      return;
+    }
+    if (!evalId) {
+      showMessage('評価を選択してください', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = '送信中...';
+
+    google.script.run
+      .withSuccessHandler(function(result) {
+        btn.disabled = false;
+        btn.textContent = '投票する';
+        if (result.success) {
+          showMessage(result.message, 'success');
+          document.getElementById('voteForm').reset();
+          document.querySelectorAll('.eval-item').forEach(function(el) {
+            el.classList.remove('selected');
+          });
+          selectedEvalId = null;
+        } else {
+          showMessage(result.message, 'error');
+        }
+      })
+      .withFailureHandler(function(err) {
+        btn.disabled = false;
+        btn.textContent = '投票する';
+        showMessage('サーバーエラー: ' + err.message, 'error');
+      })
+      .submitVote({ voter: voter, evalId: evalId, reason: reason });
+  }
+
+  /** メッセージを表示 */
+  function showMessage(text, type) {
+    var el = document.getElementById('resultMessage');
+    el.textContent = text;
+    el.className = 'message ' + type + ' show';
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /** XSS 対策：HTMLエスケープ */
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+</script>
+</body>
+</html>

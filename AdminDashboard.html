@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理者ダッシュボード</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: "Noto Sans JP", "Hiragino Sans", Arial, sans-serif;
+      background: #f0f4f8;
+      margin: 0;
+      padding: 1.5rem;
+      color: #333;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 2rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    }
+
+    h1 { font-size: 1.5rem; color: #1a73e8; margin: 0 0 .25rem; }
+    .subtitle { color: #666; margin: 0 0 1.5rem; font-size: .95rem; }
+
+    /* ===== 期間フィルター ===== */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+      background: #f8f9fa;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+    }
+    .filter-bar label { font-weight: 600; font-size: .95rem; margin: 0; }
+    .filter-bar input[type="month"] {
+      padding: .45rem .75rem;
+      border: 1px solid #cdd;
+      border-radius: 5px;
+      font-size: .9rem;
+      font-family: inherit;
+    }
+    .filter-bar .sep { color: #999; }
+    .btn-filter {
+      padding: .45rem 1.2rem;
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-family: inherit;
+    }
+    .btn-filter:hover { background: #1558b0; }
+
+    /* ===== KPI カード ===== */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .kpi-card {
+      background: linear-gradient(135deg, #1a73e8, #0d47a1);
+      color: #fff;
+      border-radius: 8px;
+      padding: 1.25rem;
+      text-align: center;
+    }
+    .kpi-value { font-size: 2.5rem; font-weight: 700; line-height: 1; }
+    .kpi-label { font-size: .85rem; opacity: .9; margin-top: .3rem; }
+
+    /* ===== セクション ===== */
+    .section { margin-bottom: 2rem; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      border-left: 4px solid #1a73e8;
+      padding-left: .75rem;
+      margin: 0 0 1rem;
+      color: #333;
+    }
+
+    /* ===== テーブル ===== */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .95rem;
+    }
+    th {
+      background: #1a73e8;
+      color: #fff;
+      padding: .6rem .9rem;
+      text-align: left;
+      font-weight: 600;
+    }
+    td { padding: .6rem .9rem; border-bottom: 1px solid #e0e0e0; }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #f8f9fa; }
+    tr:hover td { background: #e8f0fe; }
+
+    /* ===== ランキング ===== */
+    .rank-num {
+      display: inline-block;
+      width: 2rem;
+      height: 2rem;
+      line-height: 2rem;
+      text-align: center;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: .85rem;
+    }
+    .rank-1 { background: #ffd700; color: #7a5900; }
+    .rank-2 { background: #c0c0c0; color: #4a4a4a; }
+    .rank-3 { background: #cd7f32; color: #fff; }
+    .rank-other { background: #e0e0e0; color: #555; }
+
+    /* ===== バーグラフ ===== */
+    .bar-container { background: #e0e0e0; border-radius: 4px; height: 18px; width: 100%; }
+    .bar {
+      background: linear-gradient(90deg, #1a73e8, #42a5f5);
+      border-radius: 4px;
+      height: 100%;
+      min-width: 4px;
+      transition: width .4s ease;
+    }
+
+    /* ===== 月別推移 ===== */
+    .trend-table td:nth-child(3) { width: 50%; }
+
+    /* ===== 空状態 ===== */
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: #888;
+      background: #f8f9fa;
+      border-radius: 6px;
+    }
+
+    /* ===== ナビ ===== */
+    .nav-links { margin-top: 1.5rem; font-size: .9rem; }
+    .nav-links a { color: #1a73e8; text-decoration: none; margin-right: 1rem; }
+    .nav-links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>管理者ダッシュボード</h1>
+  <p class="subtitle">期間を指定して評価データの統計を確認できます。</p>
+
+  <!-- 期間フィルター -->
+  <div class="filter-bar">
+    <label>期間：</label>
+    <input type="month" id="fromMonth" value="<?= fromYM ?>">
+    <span class="sep">〜</span>
+    <input type="month" id="toMonth" value="<?= toYM ?>">
+    <button class="btn-filter" onclick="reloadStats()">表示</button>
+  </div>
+
+  <!-- KPI -->
+  <div class="kpi-row" id="kpiRow">
+    <div class="kpi-card">
+      <div class="kpi-value" id="kpiTotal"><?= totalCount ?></div>
+      <div class="kpi-label">評価総件数</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-value" id="kpiMembers">-</div>
+      <div class="kpi-label">評価された人数</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-value" id="kpiMonths">-</div>
+      <div class="kpi-label">対象月数</div>
+    </div>
+  </div>
+
+  <!-- 社員別被評価数ランキング -->
+  <div class="section">
+    <div class="section-title">社員別 被評価数ランキング</div>
+    <div id="rankingArea"></div>
+  </div>
+
+  <!-- カテゴリ別内訳 -->
+  <div class="section">
+    <div class="section-title">カテゴリ別 評価数内訳</div>
+    <div id="categoryArea"></div>
+  </div>
+
+  <!-- 月別推移 -->
+  <div class="section">
+    <div class="section-title">月別 評価数推移</div>
+    <div id="trendArea"></div>
+  </div>
+
+  <div class="nav-links">
+    <a href="?page=vote">投票フォームへ →</a>
+    <a href="?page=result">結果ページへ →</a>
+    <a href="?page=index">トップへ</a>
+  </div>
+</div>
+
+<script>
+  // サーバーサイドで埋め込まれた初期データ
+  var initialStats = {
+    targetRanking: <?!= targetRanking ?>,
+    categoryStats: <?!= categoryStats ?>,
+    monthlyTrend:  <?!= monthlyTrend ?>,
+    totalCount:    <?= totalCount ?>,
+  };
+
+  window.onload = function() {
+    renderStats(initialStats);
+  };
+
+  /** 期間を変更して再取得 */
+  function reloadStats() {
+    var from = document.getElementById('fromMonth').value;
+    var to   = document.getElementById('toMonth').value;
+
+    if (!from || !to) {
+      alert('開始月と終了月を選択してください');
+      return;
+    }
+    if (from > to) {
+      alert('開始月は終了月以前を指定してください');
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(renderStats)
+      .withFailureHandler(function(err) {
+        alert('データ取得エラー: ' + err.message);
+      })
+      .getAdminStats(from, to);
+  }
+
+  /** 統計データを全エリアにレンダリング */
+  function renderStats(stats) {
+    renderKpi(stats);
+    renderRanking(stats.targetRanking || []);
+    renderCategory(stats.categoryStats || []);
+    renderTrend(stats.monthlyTrend || []);
+  }
+
+  /** KPI カードを更新 */
+  function renderKpi(stats) {
+    var ranking = stats.targetRanking || [];
+    var trend   = stats.monthlyTrend  || [];
+
+    document.getElementById('kpiTotal').textContent   = stats.totalCount || 0;
+    document.getElementById('kpiMembers').textContent = ranking.length;
+    document.getElementById('kpiMonths').textContent  = trend.length;
+  }
+
+  /** 被評価数ランキングテーブルをレンダリング */
+  function renderRanking(ranking) {
+    var area = document.getElementById('rankingArea');
+    if (ranking.length === 0) {
+      area.innerHTML = '<div class="empty-state">データがありません</div>';
+      return;
+    }
+
+    var maxCount = ranking[0].count;
+    var html = '<table><thead><tr><th>順位</th><th>社員名</th><th>被評価数</th><th style="width:35%">割合</th></tr></thead><tbody>';
+
+    ranking.forEach(function(item, idx) {
+      var rank = idx + 1;
+      var badgeClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-other';
+      var pct = maxCount > 0 ? Math.round((item.count / maxCount) * 100) : 0;
+
+      html += '<tr>';
+      html += '<td><span class="rank-num ' + badgeClass + '">' + rank + '</span></td>';
+      html += '<td>' + escapeHtml(item.name) + '</td>';
+      html += '<td><strong>' + item.count + '</strong> 件</td>';
+      html += '<td><div class="bar-container"><div class="bar" style="width:' + pct + '%"></div></div></td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    area.innerHTML = html;
+  }
+
+  /** カテゴリ別テーブルをレンダリング */
+  function renderCategory(categoryStats) {
+    var area = document.getElementById('categoryArea');
+    if (categoryStats.length === 0) {
+      area.innerHTML = '<div class="empty-state">データがありません</div>';
+      return;
+    }
+
+    var total    = categoryStats.reduce(function(sum, c) { return sum + c.count; }, 0);
+    var maxCount = categoryStats[0].count;
+    var html = '<table><thead><tr><th>カテゴリ</th><th>件数</th><th>割合</th><th style="width:35%">グラフ</th></tr></thead><tbody>';
+
+    categoryStats.forEach(function(item) {
+      var pct     = total > 0 ? Math.round((item.count / total) * 100) : 0;
+      var barPct  = maxCount > 0 ? Math.round((item.count / maxCount) * 100) : 0;
+
+      html += '<tr>';
+      html += '<td>' + escapeHtml(item.category) + '</td>';
+      html += '<td><strong>' + item.count + '</strong> 件</td>';
+      html += '<td>' + pct + '%</td>';
+      html += '<td><div class="bar-container"><div class="bar" style="width:' + barPct + '%"></div></div></td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    area.innerHTML = html;
+  }
+
+  /** 月別推移テーブルをレンダリング */
+  function renderTrend(monthlyTrend) {
+    var area = document.getElementById('trendArea');
+    if (monthlyTrend.length === 0) {
+      area.innerHTML = '<div class="empty-state">データがありません</div>';
+      return;
+    }
+
+    var maxCount = Math.max.apply(null, monthlyTrend.map(function(m) { return m.count; }));
+    var html = '<table class="trend-table"><thead><tr><th>年月</th><th>件数</th><th style="width:50%">推移</th></tr></thead><tbody>';
+
+    monthlyTrend.forEach(function(item) {
+      var barPct = maxCount > 0 ? Math.round((item.count / maxCount) * 100) : 0;
+
+      html += '<tr>';
+      html += '<td>' + escapeHtml(item.yearMonth) + '</td>';
+      html += '<td><strong>' + item.count + '</strong> 件</td>';
+      html += '<td><div class="bar-container"><div class="bar" style="width:' + barPct + '%"></div></div></td>';
+      html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    area.innerHTML = html;
+  }
+
+  /** XSS対策HTMLエスケープ */
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+</script>
+</body>
+</html>
