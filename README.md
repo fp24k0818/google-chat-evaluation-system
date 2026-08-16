@@ -8,8 +8,8 @@ Google Apps Script + Google スプレッドシート + Google Chat Bot を組み
 ## スクリーンショット
 
 ### ① 評価投稿（Google Chat Bot カードUI）
-![Chat Bot 評価フォーム](screenshots/chat_bot_eval_form.png)
-*Google Chat 上でボットにメンションすると表示される Card v2 形式の評価入力カード*
+Google Chat 上でボットにメンションすると、Card v2 形式の評価入力カードが表示されます。
+（Chat Bot 画面はデプロイ環境でのみ表示されるため、スクリーンショットは省略）
 
 ### ② 月間投票フォーム
 ![月間投票フォーム](screenshots/vote_form.png)
@@ -22,8 +22,6 @@ Google Apps Script + Google スプレッドシート + Google Chat Bot を組み
 ### ④ 管理者ダッシュボード
 ![管理者ダッシュボード](screenshots/admin_dashboard.png)
 *期間指定で社員別ランキング・カテゴリ別内訳・月別推移を一覧できる集計画面*
-
-> **注意：** スクリーンショットはデプロイ後に実際の画面をキャプチャして `screenshots/` フォルダに追加してください。
 
 ---
 
