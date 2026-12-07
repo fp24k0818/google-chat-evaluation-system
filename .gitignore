@@ -1,1 +1,24 @@
 .DS_Store
+
+# clasp（GASのローカル同期ツール）の設定。スクリプトIDや認証情報を含むため公開しない
+.clasp.json
+.clasprc.json
+
+# 秘密情報
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.json
+*service-account*.json
+
+# Node
+node_modules/
+
+# Claudeのローカル設定
+.claude/settings.local.json
+
+# 鍵を置くファイルは git に入れない（.dev.vars の仲間）
+.dev.vars
+.dev.vars.*
